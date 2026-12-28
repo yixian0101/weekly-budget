@@ -512,11 +512,11 @@
         if (amount < 0) {
           sign = "-";
         }
-        return sign + "NT$" + Math.abs(amount).toLocaleString();
+        return sign + "$" + Math.abs(amount).toLocaleString();
       }
       function fmtSigned(amount) {
         if (amount > 0) {
-          return "+NT$" + amount.toLocaleString();
+          return "+$" + amount.toLocaleString();
         }
         return fmt(amount);
       }
@@ -989,7 +989,7 @@
           totalColor = "#ffb59d";
         }
         html += '<p class="big money" style="color:' + totalColor + '">' +
-          '<span style="margin-right:8px;vertical-align:middle;font-size:18px;font-weight:700;color:#ffd166">NT$</span>' +
+          '<span style="margin-right:8px;vertical-align:middle;font-size:18px;font-weight:700;color:#ffd166">$</span>' +
           fmtSignedPlain(total) + "</p>";
         html += '<div class="mj-foot"><span>勝率 <b class="money">';
         if (winRate === null) {
@@ -1628,7 +1628,7 @@
           title = "編輯支出";
         }
         var html = '<form class="sheet-form" id="expense-form">';
-        html += '<div><p class="field-label">金額</p><div class="amount-row"><span class="prefix">NT$</span>';
+        html += '<div><p class="field-label">金額</p><div class="amount-row"><span class="prefix">$</span>';
         html += '<input class="amount-input money" id="expense-amount" aria-label="支出金額" inputmode="numeric" placeholder="0" value="' + amountValue + '" /></div></div>';
         html += '<div><p class="field-label">用什麼付</p><div class="chips" id="expense-methods"></div></div>';
         html += '<div><p class="field-label">日期</p>';
@@ -1763,7 +1763,7 @@
         html += '<button type="button" id="mj-win">贏 ＋</button>';
         html += '<button type="button" id="mj-lose">輸 －</button>';
         html += "</div></div>";
-        html += '<div class="amount-row"><span class="prefix">NT$</span>';
+        html += '<div class="amount-row"><span class="prefix">$</span>';
         html += '<input class="amount-input center money" id="mj-amount" aria-label="輸贏金額" inputmode="numeric" placeholder="0" value="' + amountValue + '" /></div>';
         html += '<div><p class="field-label">日期</p>';
         html += '<input class="input" id="mj-date" aria-label="牌局日期" type="date" value="' + dateValue + '" /></div>';
@@ -1851,7 +1851,7 @@
           amountValue = String(db.weeklyAmount);
         }
         var html = '<form class="sheet-form" id="budget-form">';
-        html += '<div><p class="field-label">每個禮拜有多少錢</p><div class="amount-row"><span class="prefix">NT$</span>';
+        html += '<div><p class="field-label">每個禮拜有多少錢</p><div class="amount-row"><span class="prefix">$</span>';
         html += '<input class="amount-input money" id="budget-amount" aria-label="每週金額" inputmode="numeric" placeholder="0" value="' + amountValue + '" /></div></div>';
         html += errorSlot();
         html += '<button type="submit" class="save-btn">設定好</button></form>';
