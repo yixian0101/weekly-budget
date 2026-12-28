@@ -329,10 +329,10 @@
           weeklyAmount: null,
           nextId: 5,
           cards: [
-            { id: 1, name: "悠遊卡 1", kind: "easycard", color: "teal", photo: null, initialBalance: 0, deleted: false },
-            { id: 2, name: "悠遊卡 2", kind: "easycard", color: "amber", photo: null, initialBalance: 0, deleted: false },
-            { id: 3, name: "悠遊卡 3", kind: "easycard", color: "violet", photo: null, initialBalance: 0, deleted: false },
-            { id: 4, name: "LINE Pay", kind: "linepay", color: "green", photo: null, initialBalance: 0, deleted: false }
+            { id: 1, name: "大學", kind: "easycard", color: "amber", photo: null, initialBalance: 47, deleted: false },
+            { id: 2, name: "LINE Pay", kind: "linepay", color: "green", photo: null, initialBalance: 0, deleted: false },
+            { id: 3, name: "柴犬", kind: "easycard", color: "teal", photo: null, initialBalance: 126, deleted: false },
+            { id: 4, name: "高中", kind: "easycard", color: "violet", photo: null, initialBalance: 0, deleted: false }
           ],
           expenses: [],
           topups: [],
@@ -382,6 +382,12 @@
           }
           if (parsed.weeklyAmount === undefined) {
             parsed.weeklyAmount = null;
+          }
+          var untouched = !parsed.weeklyAmount && parsed.expenses.length === 0 && parsed.topups.length === 0 &&
+            parsed.mahjong.length === 0 && parsed.settlements.length === 0 && parsed.piggy.length === 0 &&
+            parsed.cards.length === 4 && parsed.cards[0].name === "悠遊卡 1" && parsed.cards[1].name === "悠遊卡 2";
+          if (untouched) {
+            parsed.cards = freshState().cards;
           }
           return parsed;
         } catch (error) {
