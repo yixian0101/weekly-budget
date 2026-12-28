@@ -429,10 +429,11 @@
           if (parsed.weeklyAmount === undefined) {
             parsed.weeklyAmount = null;
           }
-          var untouched = !parsed.weeklyAmount && parsed.expenses.length === 0 && parsed.topups.length === 0 &&
-            parsed.mahjong.length === 0 && parsed.settlements.length === 0 && parsed.piggy.length === 0 &&
-            parsed.cards.length === 4 && parsed.cards[0].name === "悠遊卡 1" && parsed.cards[1].name === "悠遊卡 2";
-          if (untouched) {
+          var defaultNames = ["悠遊卡 1", "悠遊卡 2", "悠遊卡 3", "LINE Pay"];
+          var stillDefaultCards = parsed.cards.length === 4 && parsed.cards.every(function (card) {
+            return defaultNames.indexOf(card.name) !== -1 && !card.photo && !card.deleted;
+          });
+          if (stillDefaultCards) {
             parsed.cards = freshState().cards;
           }
           return parsed;
@@ -678,7 +679,7 @@
       function render() {
         var app = document.getElementById("app");
         var html = "";
-        html += '<div class="app-header"><button type="button" class="refresh-btn" id="refresh-btn" aria-label="重新整理"><img src="' + currentAppIcon() + '" alt="" /></button><span class="app-title">記帳 App</span><span class="seal">仙俠</span>';
+        html += '<div class="app-header"><button type="button" class="refresh-btn" id="refresh-btn" aria-label="重新整理"><img src="' + currentAppIcon() + '" alt="" /></button><span class="app-title">' + esc(appName()) + '</span><span class="seal">仙俠</span>';
         html += '<button type="button" class="settings-btn" id="settings-btn" aria-label="設定">';
         html += '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
         html += "</button></div>";
@@ -716,7 +717,9 @@
       }
 
       function backupHtml() {
-        var html = '<div class="backup">';
+        var html = '<div><p class="field-label">App 名稱</p>';
+        html += '<input class="input" id="app-name-input" aria-label="App 名稱" maxlength="20" value="' + esc(appName()) + '" /></div>';
+        html += '<div class="backup">';
         html += '<button type="button" id="icon-btn"><img src="' + currentAppIcon() + '" alt="" />App 圖示</button>';
         html += '<button type="button" id="export-btn">匯出備份</button>';
         html += '<button type="button" id="import-btn">匯入備份</button>';
@@ -1218,6 +1221,14 @@
         });
         on("settings-btn", function () {
           openSheet("設定", backupHtml());
+          document.getElementById("app-name-input").addEventListener("change", function (event) {
+            var name = event.target.value.trim() || "記帳 App";
+            try {
+              localStorage.setItem(APP_NAME_KEY, name);
+            } catch (error) {}
+            document.title = name;
+            render();
+          });
           document.getElementById("icon-btn").addEventListener("click", openIconForm);
           document.getElementById("export-btn").addEventListener("click", exportBackup);
           document.getElementById("import-btn").addEventListener("click", function () {
@@ -2448,6 +2459,14 @@
           // 讀不到就當作沒自訂。
         }
         return null;
+      }
+      var APP_NAME_KEY = "jizhang-app-name";
+      function appName() {
+        try {
+          return localStorage.getItem(APP_NAME_KEY) || "記帳 App";
+        } catch (error) {
+          return "記帳 App";
+        }
       }
       function currentAppIcon() {
         var custom = customAppIcon();
