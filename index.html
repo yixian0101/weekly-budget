@@ -1224,6 +1224,15 @@
               if (reg) {
                 return reg.update();
               }
+            }).then(function () {
+              return fetch("./index.html", { cache: "no-cache" }).then(function (response) {
+                return caches.open("weekly-budget-v4").then(function (cache) {
+                  return Promise.all([
+                    cache.put("./", response.clone()),
+                    cache.put("./index.html", response)
+                  ]);
+                });
+              });
             }).then(reloadNow).catch(reloadNow);
           } else {
             reloadNow();

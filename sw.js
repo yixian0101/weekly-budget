@@ -1,4 +1,4 @@
-const CACHE = "weekly-budget-v3";
+const CACHE = "weekly-budget-v4";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./assets/icon-180.png", "./assets/icon-512.png", "./assets/ink-mountains.jpg"];
 
 self.addEventListener("install", (event) => {
@@ -14,12 +14,15 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
-    fetch(event.request, { cache: "no-cache" })
-      .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
-        return response;
-      })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match("./index.html")))
+    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
+      const network = fetch(event.request, { cache: "no-cache" })
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+          return response;
+        })
+        .catch(() => cached || caches.match("./index.html"));
+      return cached || network;
+    })
   );
 });
