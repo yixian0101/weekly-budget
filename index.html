@@ -335,6 +335,21 @@
         opacity: 0.35; pointer-events: none;
       }
       .segmented { border: 1px solid var(--border); }
+      .mode-seg { position: relative; }
+      .mode-seg .thumb {
+        position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px);
+        border-radius: 12px; background: #2e2a24;
+        transition: transform .34s cubic-bezier(.32,.72,.24,1);
+      }
+      .mode-seg.mahjong .thumb { transform: translateX(100%); }
+      .mode-seg button { position: relative; z-index: 1; background: none; transition: color .25s ease; }
+      .mode-seg button.active { background: none; box-shadow: none; color: #f4ecdc; }
+      @media (prefers-color-scheme: dark) {
+        .mode-seg .thumb { background: #d97b63; }
+        .mode-seg button.active { color: #2e1a12; }
+      }
+      .mode-content { animation: modeIn .3s ease; }
+      @keyframes modeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
       .segmented button.active { background: #2e2a24; color: #f4ecdc; }
       @media (prefers-color-scheme: dark) {
         .segmented button.active { background: #d97b63; color: #2e1a12; }
@@ -694,15 +709,17 @@
         html += '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
         html += "</button></div>";
         html += '<div class="cloud-divider"></div>';
-        html += '<div class="segmented">';
+        html += '<div class="segmented mode-seg' + (mode === "mahjong" ? " mahjong" : "") + '"><span class="thumb"></span>';
         html += segmentedButton("general", "一般記帳");
         html += segmentedButton("mahjong", "麻將記帳");
         html += "</div>";
+        html += '<div class="mode-content">';
         if (mode === "mahjong") {
           html += mahjongHtml();
         } else {
           html += generalHtml();
         }
+        html += "</div>";
         html += '<div class="main-action"><button type="button" id="main-add">';
         if (mode === "mahjong") {
           html += "＋ 新增牌局";
@@ -1160,8 +1177,21 @@
       function bindMain() {
         document.querySelectorAll("[data-mode]").forEach(function (button) {
           button.addEventListener("click", function () {
-            mode = button.getAttribute("data-mode");
-            render();
+            var next = button.getAttribute("data-mode");
+            if (next === mode) {
+              return;
+            }
+            mode = next;
+            var seg = button.closest(".mode-seg");
+            if (seg) {
+              seg.classList.toggle("mahjong", mode === "mahjong");
+              seg.querySelectorAll("[data-mode]").forEach(function (item) {
+                item.classList.toggle("active", item.getAttribute("data-mode") === mode);
+              });
+              setTimeout(render, 200);
+            } else {
+              render();
+            }
           });
         });
         document.querySelectorAll("[data-mjtab]").forEach(function (button) {
