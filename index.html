@@ -556,8 +556,13 @@
         var expenseTotal = 0;
         var mahjongNet = 0;
         db.expenses.forEach(function (expense) {
-          if (expense.date >= weekStart && expense.date <= weekEnd) {
+          if (!expense.cardId && expense.date >= weekStart && expense.date <= weekEnd) {
             expenseTotal += expense.amount;
+          }
+        });
+        db.topups.forEach(function (topup) {
+          if (topup.date >= weekStart && topup.date <= weekEnd) {
+            expenseTotal += topup.amount;
           }
         });
         db.mahjong.forEach(function (session) {
@@ -596,9 +601,9 @@
       function cardWeekSpent(card, weekStart) {
         var weekEnd = addDays(weekStart, 6);
         var total = 0;
-        db.expenses.forEach(function (expense) {
-          if (expense.cardId === card.id && expense.date >= weekStart && expense.date <= weekEnd) {
-            total += expense.amount;
+        db.topups.forEach(function (topup) {
+          if (topup.cardId === card.id && topup.date >= weekStart && topup.date <= weekEnd) {
+            total += topup.amount;
           }
         });
         return total;
@@ -628,7 +633,12 @@
           byWeek[start].mahjongNet += mahjongNet;
         }
         db.expenses.forEach(function (expense) {
-          add(expense.date, expense.amount, 0);
+          if (!expense.cardId) {
+            add(expense.date, expense.amount, 0);
+          }
+        });
+        db.topups.forEach(function (topup) {
+          add(topup.date, topup.amount, 0);
         });
         db.mahjong.forEach(function (session) {
           add(session.date, 0, session.amount);
@@ -927,7 +937,7 @@
         html += '<p class="kind">' + KIND_LABEL[card.kind] + "</p></div>";
         html += '<div class="bal"><p class="cap">餘額</p><p class="num money">' + fmt(balance) + "</p></div>";
         html += "</div>";
-        html += '<p class="week">' + weekLabel + '花了 <b class="money">' + fmt(cardWeekSpent(card, weekStart)) + "</b>";
+        html += '<p class="week">' + weekLabel + '儲值 <b class="money">' + fmt(cardWeekSpent(card, weekStart)) + "</b>";
         if (balance < 0) {
           html += " · 餘額為負";
         }
@@ -2205,8 +2215,13 @@
         var monthKey = viewWeekStart.slice(0, 7);
         var monthSpent = 0;
         db.expenses.forEach(function (expense) {
-          if (expense.date.slice(0, 7) === monthKey) {
+          if (!expense.cardId && expense.date.slice(0, 7) === monthKey) {
             monthSpent += expense.amount;
+          }
+        });
+        db.topups.forEach(function (topup) {
+          if (topup.date.slice(0, 7) === monthKey) {
+            monthSpent += topup.amount;
           }
         });
         db.mahjong.forEach(function (session) {
