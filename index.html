@@ -184,9 +184,9 @@
         background: linear-gradient(135deg, #12805c, #0b3d2e);
         box-shadow: 0 10px 24px rgba(0,0,0,0.25);
       }
-      .backup { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px; }
-      .backup button { flex: 1; min-width: 100px; border: 1px solid var(--border); background: var(--surface); border-radius: 16px; padding: 10px 8px; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-      .backup button.danger { color: var(--danger); }
+      .backup { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .backup button { border: 1px solid var(--border); background: var(--surface); border-radius: 16px; padding: 14px 8px; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+      .backup button.danger { color: var(--danger); grid-column: 1 / -1; }
       .backup button img { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; flex-shrink: 0; }
       .icon-preview { width: 104px; height: 104px; border-radius: 24px; object-fit: cover; display: block; margin: 4px auto 0; box-shadow: 0 4px 16px rgba(0,0,0,0.18); }
       .month-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
@@ -310,9 +310,9 @@
       .app-header .app-title { font-family: "Songti TC","Noto Serif TC","Kaiti TC",serif; letter-spacing: .18em; }
       .app-header .seal {
         writing-mode: vertical-rl; background: #b03a2e; color: #fbf6ea; border-radius: 4px;
-        font-family: "Songti TC","Noto Serif TC",serif; font-size: 11px; letter-spacing: .3em;
+        font-family: "Songti TC","STSongti-TC-Regular","STSong","Noto Serif TC","Source Han Serif TC",serif; font-size: 13px; letter-spacing: .3em;
         padding: 5px 3px 2px; line-height: 1;
-      }
+       font-family: "Songti TC", "STSong", "Noto Serif TC", "Source Han Serif TC", serif; font-weight: 700; }
       .refresh-btn { border: 0; background: none; padding: 0; display: flex; }
       .refresh-btn img { transition: transform .6s ease; }
       .refresh-btn.spinning img { transform: rotate(360deg); }
@@ -679,7 +679,7 @@
       function render() {
         var app = document.getElementById("app");
         var html = "";
-        html += '<div class="app-header"><button type="button" class="refresh-btn" id="refresh-btn" aria-label="重新整理"><img src="' + currentAppIcon() + '" alt="" /></button><span class="app-title">' + esc(appName()) + '</span><span class="seal">仙俠</span>';
+        html += '<div class="app-header"><button type="button" class="refresh-btn" id="refresh-btn" aria-label="重新整理"><img src="' + currentAppIcon() + '" alt="" /></button><span class="app-title">' + esc(appName()) + '</span><span class="seal">風雪</span>';
         html += '<button type="button" class="settings-btn" id="settings-btn" aria-label="設定">';
         html += '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
         html += "</button></div>";
