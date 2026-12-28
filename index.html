@@ -1218,12 +1218,17 @@
           } else {
             next = pos > travel / 2 ? "mahjong" : "general";
           }
+          var tapped = Math.abs(event.clientX - startX) < 6;
           thumb.style.transform = "";
           seg.classList.toggle("mahjong", next === "mahjong");
           setActive(next);
           if (next !== mode) {
             mode = next;
-            setTimeout(render, 180);
+            if (tapped) {
+              setTimeout(render, 160);
+            } else {
+              render();
+            }
           }
         }
         seg.addEventListener("pointerup", finish);
