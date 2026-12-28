@@ -1,5 +1,5 @@
-const CACHE = "weekly-budget-v1";
-const ASSETS = ["./", "./index.html", "./manifest.json", "./assets/icon-180.png", "./assets/icon-512.png"];
+const CACHE = "weekly-budget-v2";
+const ASSETS = ["./", "./index.html", "./manifest.json", "./assets/icon-180.png", "./assets/icon-512.png", "./assets/ink-mountains.jpg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
