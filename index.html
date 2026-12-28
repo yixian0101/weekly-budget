@@ -795,14 +795,15 @@
           html += '<button type="button" class="pill-white" id="set-budget">設定每週金額</button></div>';
         } else {
           html += '<div class="row"><p class="caption">';
+          var rangeLabel = shortDate(weekStart) + " – " + shortDate(addDays(weekStart, 6));
           if (isCurrentWeek && remaining >= 0) {
             html += "本週還剩";
           } else if (isCurrentWeek) {
             html += "本週已超支";
           } else if (remaining >= 0) {
-            html += "這一週剩下";
+            html += rangeLabel + " 還剩";
           } else {
-            html += "這一週超支";
+            html += rangeLabel + " 超支";
           }
           html += "</p>";
           if (db.weeklyAmount !== null) {
