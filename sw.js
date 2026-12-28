@@ -1,4 +1,4 @@
-const CACHE = "weekly-budget-v2";
+const CACHE = "weekly-budget-v3";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./assets/icon-180.png", "./assets/icon-512.png", "./assets/ink-mountains.jpg"];
 
 self.addEventListener("install", (event) => {
@@ -14,7 +14,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: "no-cache" })
       .then((response) => {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(event.request, copy));
