@@ -72,7 +72,12 @@
       }
       input[type="date"]::-webkit-date-and-time-value { text-align: left; }
       .money { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-      main { max-width: 48rem; margin: 0 auto; padding: 12px 16px 24px; min-width: 0; }
+      main { max-width: 48rem; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 24px; min-width: 0; }
+      .app-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+      .app-header img { width: 36px; height: 36px; border-radius: 9px; }
+      .app-header .app-title { font-size: 1.25rem; font-weight: 600; letter-spacing: .04em; }
+      .app-header .settings-btn { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); display: flex; align-items: center; justify-content: center; }
+      .sheet .backup { margin-top: 0; }
       .segmented { display: flex; background: var(--surface-alt); border-radius: 16px; padding: 4px; }
       .segmented button {
         flex: 1; border-radius: 12px; padding: 8px 0; font-size: 16px;
@@ -621,6 +626,10 @@
       function render() {
         var app = document.getElementById("app");
         var html = "";
+        html += '<div class="app-header"><img src="' + currentAppIcon() + '" alt="" /><span class="app-title">記帳 App</span>';
+        html += '<button type="button" class="settings-btn" id="settings-btn" aria-label="設定">';
+        html += '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
+        html += "</button></div>";
         html += '<div class="segmented">';
         html += segmentedButton("general", "一般記帳");
         html += segmentedButton("mahjong", "麻將記帳");
@@ -637,7 +646,6 @@
           html += "＋ 記一筆支出";
         }
         html += "</button></div>";
-        html += backupHtml();
         app.innerHTML = html;
         bindMain();
       }
@@ -1137,12 +1145,15 @@
         on("add-card", function () {
           openCardForm(null);
         });
-        on("icon-btn", openIconForm);
-        on("export-btn", exportBackup);
-        on("import-btn", function () {
-          document.getElementById("import-file").click();
+        on("settings-btn", function () {
+          openSheet("設定", backupHtml());
+          document.getElementById("icon-btn").addEventListener("click", openIconForm);
+          document.getElementById("export-btn").addEventListener("click", exportBackup);
+          document.getElementById("import-btn").addEventListener("click", function () {
+            document.getElementById("import-file").click();
+          });
+          document.getElementById("clear-btn").addEventListener("click", openClearConfirm);
         });
-        on("clear-btn", openClearConfirm);
 
         document.querySelectorAll("[data-expense]").forEach(function (button) {
           button.addEventListener("click", function () {
