@@ -329,7 +329,7 @@
         border: 1px solid rgba(201,162,39,0.55); letter-spacing: .12em;
         font-family: "Songti TC","Noto Serif TC",serif;
       }
-      .card-face::after {
+      .card-face:not(.has-photo)::after {
         content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 44px;
         background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='36' viewBox='0 0 120 36'%3E%3Cg fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' opacity='0.55'%3E%3Cpath d='M8 26a8 8 0 1 1 8-8 10 10 0 0 1 18 4 7 7 0 1 1-4 12'/%3E%3Cpath d='M58 30a7 7 0 1 1 7-7 9 9 0 0 1 16 3 6 6 0 1 1-3 10'/%3E%3Cpath d='M96 22a6 6 0 1 1 6-6 8 8 0 0 1 13 3'/%3E%3C/g%3E%3C/svg%3E") left bottom / auto 36px repeat-x;
         opacity: 0.35; pointer-events: none;
@@ -917,7 +917,7 @@
         var html = '<div class="swipe-wrap" data-swipe="' + card.id + '">';
         html += '<button type="button" class="swipe-delete" data-delete-card="' + card.id +
           '" aria-label="刪除 ' + esc(card.name) + '"><span class="circle">' + trashIcon(18) + "</span></button>";
-        html += '<article class="card-face" data-face="' + card.id + '" style="background:' + gradient + '">';
+        html += '<article class="card-face' + (card.photo ? " has-photo" : "") + '" data-face="' + card.id + '" style="background:' + gradient + '">';
         if (card.photo) {
           html += '<img class="photo" src="' + card.photo + '" alt="" draggable="false" />';
           html += '<div class="shade"></div>';
