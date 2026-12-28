@@ -1,0 +1,1 @@
+{"background_color":"#f4ecdc","display":"standalone","icons":[{"sizes":"180x180","src":"assets/icon-180.png","type":"image/png"},{"sizes":"512x512","src":"assets/icon-512.png","type":"image/png"}],"name":"記帳","scope":"./","short_name":"記帳","start_url":"./index.html","theme_color":"#f4ecdc"}
