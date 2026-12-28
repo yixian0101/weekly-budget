@@ -385,6 +385,7 @@
         return {
           version: 1,
           weeklyAmount: null,
+          weekBudgets: {},
           nextId: 5,
           cards: [
             { id: 1, name: "大學", kind: "easycard", color: "amber", photo: null, initialBalance: 47, deleted: false },
@@ -425,6 +426,22 @@
         return true;
       }
 
+      function normalizeWeekBudgets(state) {
+        if (!state.weekBudgets || typeof state.weekBudgets !== "object" || Array.isArray(state.weekBudgets)) {
+          state.weekBudgets = {};
+        }
+        if (Object.keys(state.weekBudgets).length === 0 && typeof state.weeklyAmount === "number") {
+          state.weekBudgets[mondayOf(todayString())] = state.weeklyAmount;
+        }
+      }
+      function budgetOf(weekStart) {
+        var value = db.weekBudgets ? db.weekBudgets[weekStart] : null;
+        if (typeof value === "number") {
+          return value;
+        }
+        return 0;
+      }
+
       function loadState() {
         try {
           var raw = localStorage.getItem(STORAGE_KEY);
@@ -441,6 +458,7 @@
           if (parsed.weeklyAmount === undefined) {
             parsed.weeklyAmount = null;
           }
+          normalizeWeekBudgets(parsed);
           var defaultNames = ["悠遊卡 1", "悠遊卡 2", "悠遊卡 3", "LINE Pay"];
           var stillDefaultCards = parsed.cards.length === 4 && parsed.cards.every(function (card) {
             return defaultNames.indexOf(card.name) !== -1 && !card.photo && !card.deleted;
@@ -659,10 +677,7 @@
         return starts.map(function (start) {
           var entry = byWeek[start];
           var spent = entry.expense - entry.mahjongNet;
-          var remaining = null;
-          if (db.weeklyAmount !== null) {
-            remaining = db.weeklyAmount - spent;
-          }
+          var remaining = budgetOf(start) - spent;
           return {
             weekStart: start,
             weekEnd: addDays(start, 6),
@@ -756,14 +771,11 @@
         var isFutureWeek = weekStart > currentWeekStart;
         var totals = weekTotals(weekStart);
         var settlement = settlementOf(weekStart);
-        var weeklyBudget = db.weeklyAmount;
+        var weeklyBudget = budgetOf(weekStart);
         if (settlement) {
           weeklyBudget = settlement.weeklyBudget;
         }
-        var remaining = null;
-        if (weeklyBudget !== null) {
-          remaining = weeklyBudget - totals.spent;
-        }
+        var remaining = weeklyBudget - totals.spent;
 
         var html = "";
         // 週切換
@@ -788,9 +800,7 @@
 
         // 本週剩餘
         html += '<section class="hero" aria-label="本週額度">';
-        if (weeklyBudget === null || remaining === null) {
-          html += '<div class="row"><h1>每個禮拜有多少錢？</h1>';
-          html += '<button type="button" class="pill-white" id="set-budget">設定每週金額</button></div>';
+        if (false) {
         } else {
           html += '<div class="row"><p class="caption">';
           var rangeLabel = shortDate(weekStart) + " – " + shortDate(addDays(weekStart, 6));
@@ -804,9 +814,7 @@
             html += rangeLabel + " 超支";
           }
           html += "</p>";
-          if (db.weeklyAmount !== null) {
-            html += '<button type="button" class="pill-ghost" id="set-budget">修改每週金額</button>';
-          }
+          html += '<button type="button" class="pill-ghost" id="set-budget">' + (weeklyBudget > 0 ? "修改每週金額" : "設定每週金額") + '</button>';
           html += "</div>";
           html += '<p class="big money">' + fmt(Math.abs(remaining)) + "</p>";
           var percent = Math.max(0, Math.min(100, (totals.spent / Math.max(1, weeklyBudget)) * 100));
@@ -851,7 +859,7 @@
           html += '<button type="button" class="btn-outline-danger" id="unsettle-btn">取消結算</button>';
         } else {
           var disabled = "";
-          if (isFutureWeek || weeklyBudget === null || remaining === null) {
+          if (isFutureWeek) {
             disabled = " disabled";
           }
           html += '<button type="button" class="btn-accent" id="settle-btn"' + disabled + ">結算這一週</button>";
@@ -996,10 +1004,7 @@
           average = Math.round(total / sessions.length);
         }
         var currentTotals = weekTotals(currentWeekStart);
-        var currentRemaining = null;
-        if (db.weeklyAmount !== null) {
-          currentRemaining = db.weeklyAmount - currentTotals.spent;
-        }
+        var currentRemaining = budgetOf(currentWeekStart) - currentTotals.spent;
 
         var html = "";
         html += '<section class="hero" aria-label="累計輸贏" style="margin-top:16px">';
@@ -1021,9 +1026,7 @@
           html += winRate + "%";
         }
         html += "</b></span>";
-        if (currentRemaining !== null) {
-          html += '<span>本週還剩 <b class="money">' + fmt(currentRemaining) + "</b></span>";
-        }
+        html += '<span>本週還剩 <b class="money">' + fmt(currentRemaining) + "</b></span>";
         html += "</div></section>";
 
         html += '<div class="segmented" style="margin-top:16px">';
@@ -1934,23 +1937,27 @@
       // ----- 每週金額 -----
       function openBudgetForm() {
         var amountValue = "";
-        if (db.weeklyAmount !== null) {
-          amountValue = String(db.weeklyAmount);
+        if (budgetOf(viewWeekStart) > 0) {
+          amountValue = String(budgetOf(viewWeekStart));
         }
         var html = '<form class="sheet-form" id="budget-form">';
-        html += '<div><p class="field-label">每個禮拜有多少錢</p><div class="amount-row"><span class="prefix">$</span>';
+        html += '<div><p class="field-label">這一週有多少錢</p><div class="amount-row"><span class="prefix">$</span>';
         html += '<input class="amount-input money" id="budget-amount" aria-label="每週金額" inputmode="numeric" placeholder="0" value="' + amountValue + '" /></div></div>';
         html += errorSlot();
         html += '<button type="submit" class="save-btn">設定好</button></form>';
         openSheet("每週金額", html);
         document.getElementById("budget-form").addEventListener("submit", function (event) {
           event.preventDefault();
-          var amount = validAmount(document.getElementById("budget-amount").value);
-          if (amount === null) {
-            formError("請輸入每個禮拜有多少錢（大於 0 的整數）");
+          var rawAmount = document.getElementById("budget-amount").value.trim();
+          var amount = rawAmount === "" ? 0 : Number(rawAmount);
+          if (!Number.isInteger(amount) || amount < 0 || amount > 10000000) {
+            formError("請輸入這一週有多少錢（0 以上的整數）");
             return;
           }
-          db.weeklyAmount = amount;
+          if (!db.weekBudgets) {
+            db.weekBudgets = {};
+          }
+          db.weekBudgets[viewWeekStart] = amount;
           saveState();
           done();
         });
@@ -2388,22 +2395,19 @@
 
       // ----- 週結算 -----
       function openSettleForm(weekStart) {
-        if (db.weeklyAmount === null) {
-          openBudgetForm();
-          return;
-        }
         if (settlementOf(weekStart)) {
           showNotice("這一週已經結算過了");
           return;
         }
         var totals = weekTotals(weekStart);
-        var remaining = db.weeklyAmount - totals.spent;
+        var weekBudget = budgetOf(weekStart);
+        var remaining = weekBudget - totals.spent;
         var isCurrentWeek = weekStart === currentWeekStart;
 
         var html = '<form class="sheet-form" id="settle-form">';
         html += '<dl class="settle-box">';
         html += '<div class="line"><dt>' + shortDate(weekStart) + " – " + shortDate(addDays(weekStart, 6)) +
-          ' 額度</dt><dd class="money">' + fmt(db.weeklyAmount) + "</dd></div>";
+          ' 額度</dt><dd class="money">' + fmt(weekBudget) + "</dd></div>";
         html += '<div class="line"><dt>一般花費</dt><dd class="money">-' + fmt(totals.expenseTotal) + "</dd></div>";
         var mjColor = "var(--accent)";
         if (totals.mahjongNet < 0) {
@@ -2443,7 +2447,7 @@
           var settlement = {
             id: nextId(),
             weekStart: weekStart,
-            weeklyBudget: db.weeklyAmount,
+            weeklyBudget: weekBudget,
             spent: totals.spent,
             saved: saved
           };
@@ -2698,6 +2702,7 @@
             if (db.weeklyAmount === undefined) {
               db.weeklyAmount = null;
             }
+            normalizeWeekBudgets(db);
             saveState();
             viewWeekStart = currentWeekStart;
             done();
