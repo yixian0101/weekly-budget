@@ -205,6 +205,19 @@
       .mj-list .date .w { display: block; font-size: 12px; }
       .mj-list .spacer { flex: 1; min-width: 0; }
       .mj-list .amt { font-size: 18px; font-weight: 800; flex-shrink: 0; }
+      .sub-list { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+      .sub-list button {
+        width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+        border-radius: 16px; background: var(--surface); padding: 14px 16px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      }
+      .sub-list .info { flex: 1; min-width: 0; }
+      .sub-list .name { display: block; font-size: 17px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .sub-list .period { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; }
+      .sub-list .right { flex-shrink: 0; text-align: right; }
+      .sub-list .price { display: block; font-size: 18px; font-weight: 800; }
+      .sub-list .status { display: block; margin-top: 2px; font-size: 13px; font-weight: 700; color: var(--accent); }
+      .sub-list .status.expired { color: var(--danger); }
       .stat-grid { margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
       .stat-card { border-radius: 24px; background: var(--surface); padding: 12px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
       .stat-card .cap { font-size: 14px; font-weight: 500; margin: 0; }
@@ -339,7 +352,7 @@
         border-radius: 12px; background: #2e2a24;
         transition: transform .3s cubic-bezier(.32,.72,.24,1);
       }
-      .mode-seg.mahjong .thumb { transform: translateX(100%); }
+      .mode-seg.second .thumb { transform: translateX(100%); }
       .mode-seg.dragging .thumb { transition: none; }
       .mode-seg button { position: relative; z-index: 1; background: none; transition: color .2s ease; }
       .mode-seg button.active { background: none; box-shadow: none; color: #f4ecdc; }
@@ -361,8 +374,8 @@
     <input id="import-file" type="file" accept="application/json,.json" class="hidden" aria-label="選擇備份檔" />
     <script>
       // 本機版記帳：資料只存在這支手機的瀏覽器 localStorage，不連任何伺服器。
-      // 一般記帳與麻將記帳共用同一個每週額度（週一至週日）：
-      // 支出扣額度、麻將輸扣額度、麻將贏加回剩餘，週結算把剩下的錢進存錢筒。
+      // 每週額度（週一至週日）：支出與儲值扣額度，週結算把剩下的錢進存錢筒。
+      // 訂閱只紀錄內容、期間與價格，不扣每週額度。
       var STORAGE_KEY = "jizhang-local-v1";
 
       var KIND_LABEL = { easycard: "悠遊卡", linepay: "LINE Pay", other: "其他卡片" };
@@ -396,6 +409,7 @@
           expenses: [],
           topups: [],
           mahjong: [],
+          subscriptions: [],
           settlements: [],
           piggy: []
         };
@@ -414,7 +428,7 @@
         if (!Array.isArray(value.topups)) {
           return false;
         }
-        if (!Array.isArray(value.mahjong)) {
+        if (value.subscriptions !== undefined && !Array.isArray(value.subscriptions)) {
           return false;
         }
         if (!Array.isArray(value.settlements)) {
@@ -459,6 +473,9 @@
             parsed.weeklyAmount = null;
           }
           normalizeWeekBudgets(parsed);
+          if (!Array.isArray(parsed.subscriptions)) {
+            parsed.subscriptions = [];
+          }
           var defaultNames = ["悠遊卡 1", "悠遊卡 2", "悠遊卡 3", "LINE Pay"];
           var stillDefaultCards = parsed.cards.length === 4 && parsed.cards.every(function (card) {
             return defaultNames.indexOf(card.name) !== -1 && !card.photo && !card.deleted;
@@ -584,7 +601,6 @@
       function weekTotals(weekStart) {
         var weekEnd = addDays(weekStart, 6);
         var expenseTotal = 0;
-        var mahjongNet = 0;
         db.expenses.forEach(function (expense) {
           if (!expense.cardId && expense.date >= weekStart && expense.date <= weekEnd) {
             expenseTotal += expense.amount;
@@ -595,15 +611,15 @@
             expenseTotal += topup.amount;
           }
         });
-        db.mahjong.forEach(function (session) {
+        // 舊麻將輸贏併入該週花費：輸的加花費、贏的減花費，總金額不變。
+        (db.mahjong || []).forEach(function (session) {
           if (session.date >= weekStart && session.date <= weekEnd) {
-            mahjongNet += session.amount;
+            expenseTotal -= session.amount;
           }
         });
         return {
           expenseTotal: expenseTotal,
-          mahjongNet: mahjongNet,
-          spent: expenseTotal - mahjongNet
+          spent: expenseTotal
         };
       }
       function settlementOf(weekStart) {
@@ -648,7 +664,7 @@
       function unsettledWeeks(today) {
         var currentWeekStart = mondayOf(today);
         var byWeek = {};
-        function add(date, expense, mahjongNet) {
+        function add(date, expense) {
           var start = mondayOf(date);
           if (start >= currentWeekStart) {
             return;
@@ -657,10 +673,9 @@
             return;
           }
           if (!byWeek[start]) {
-            byWeek[start] = { expense: 0, mahjongNet: 0 };
+            byWeek[start] = { expense: 0 };
           }
           byWeek[start].expense += expense;
-          byWeek[start].mahjongNet += mahjongNet;
         }
         db.expenses.forEach(function (expense) {
           if (!expense.cardId) {
@@ -670,19 +685,18 @@
         db.topups.forEach(function (topup) {
           add(topup.date, topup.amount, 0);
         });
-        db.mahjong.forEach(function (session) {
-          add(session.date, 0, session.amount);
+        (db.mahjong || []).forEach(function (session) {
+          add(session.date, -session.amount);
         });
         var starts = Object.keys(byWeek).sort().reverse().slice(0, 8);
         return starts.map(function (start) {
           var entry = byWeek[start];
-          var spent = entry.expense - entry.mahjongNet;
+          var spent = entry.expense;
           var remaining = budgetOf(start) - spent;
           return {
             weekStart: start,
             weekEnd: addDays(start, 6),
             expenseTotal: entry.expense,
-            mahjongNet: entry.mahjongNet,
             spent: spent,
             remaining: remaining
           };
@@ -694,7 +708,6 @@
       var currentWeekStart = mondayOf(today);
       var viewWeekStart = currentWeekStart;
       var mode = "general";
-      var mahjongTab = "records";
       var noticeTimer = null;
 
       function showNotice(message) {
@@ -721,18 +734,18 @@
         html += '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
         html += "</button></div>";
         html += '<div class="cloud-divider"></div>';
-        html += '<div class="segmented mode-seg' + (mode === "mahjong" ? " mahjong" : "") + '" id="mode-seg"><span class="thumb"></span>';
+        html += '<div class="segmented mode-seg' + (mode === "subscriptions" ? " second" : "") + '" id="mode-seg"><span class="thumb"></span>';
         html += segmentedButton("general", "一般記帳");
-        html += segmentedButton("mahjong", "麻將記帳");
+        html += segmentedButton("subscriptions", "訂閱");
         html += "</div>";
-        if (mode === "mahjong") {
-          html += mahjongHtml();
+        if (mode === "subscriptions") {
+          html += subscriptionsHtml();
         } else {
           html += generalHtml();
         }
         html += '<div class="main-action"><button type="button" id="main-add">';
-        if (mode === "mahjong") {
-          html += "＋ 新增牌局";
+        if (mode === "subscriptions") {
+          html += "＋ 新增訂閱";
         } else {
           html += "＋ 記一筆支出";
         }
@@ -827,11 +840,6 @@
           html += '<div class="stats">';
           html += "<span>額度 <b class=\"money\">" + fmt(weeklyBudget) + "</b></span>";
           html += "<span>花費 <b class=\"money\">" + fmt(totals.expenseTotal) + "</b></span>";
-          var mjColor = "#7be0b8";
-          if (totals.mahjongNet < 0) {
-            mjColor = "#ffb59d";
-          }
-          html += '<span>麻將 <b class="money" style="color:' + mjColor + '">' + fmtSigned(totals.mahjongNet) + "</b></span>";
           if (isCurrentWeek && remaining > 0) {
             var daysLeft = Math.max(1, Math.round((parseLocal(addDays(weekStart, 6)) - parseLocal(today)) / 86400000) + 1);
             html += "<span>之後每天約 <b class=\"money\">" + fmt(Math.floor(remaining / daysLeft)) + "</b></span>";
@@ -969,186 +977,139 @@
         return html;
       }
 
-      function mahjongHtml() {
-        var sessions = db.mahjong.slice().sort(function (a, b) {
-          if (a.date !== b.date) {
-            return a.date < b.date ? 1 : -1;
-          }
-          return b.id - a.id;
-        });
-        var total = 0;
-        var winCount = 0;
-        var loseCount = 0;
-        var bestWin = null;
-        var worstLoss = null;
-        sessions.forEach(function (session) {
-          total += session.amount;
-          if (session.amount > 0) {
-            winCount += 1;
-            if (!bestWin || session.amount > bestWin.amount) {
-              bestWin = session;
-            }
-          } else if (session.amount < 0) {
-            loseCount += 1;
-            if (!worstLoss || session.amount < worstLoss.amount) {
-              worstLoss = session;
-            }
-          }
-        });
-        var winRate = null;
-        if (sessions.length > 0) {
-          winRate = Math.round((winCount / sessions.length) * 100);
-        }
-        var average = null;
-        if (sessions.length > 0) {
-          average = Math.round(total / sessions.length);
-        }
-        var currentTotals = weekTotals(currentWeekStart);
-        var currentRemaining = budgetOf(currentWeekStart) - currentTotals.spent;
 
+      function fullDate(value) {
+        var date = parseLocal(value);
+        return date.getFullYear() + "/" + (date.getMonth() + 1) + "/" + date.getDate();
+      }
+
+      function subscriptionsHtml() {
+        var items = (db.subscriptions || []).slice().sort(function (a, b) {
+          if (a.endDate !== b.endDate) {
+            return a.endDate < b.endDate ? -1 : 1;
+          }
+          return a.startDate < b.startDate ? -1 : 1;
+        });
+        var active = items.filter(function (item) {
+          return item.startDate <= today && item.endDate >= today;
+        });
+        var activeTotal = 0;
+        active.forEach(function (item) {
+          activeTotal += item.price;
+        });
         var html = "";
-        html += '<section class="hero" aria-label="累計輸贏" style="margin-top:16px">';
-        html += '<div class="row"><p class="caption">累計輸贏</p>';
-        html += '<span class="count-pill">' + sessions.length + " 場</span></div>";
-        var totalColor = "#ffffff";
-        if (total > 0) {
-          totalColor = "#7be0b8";
-        } else if (total < 0) {
-          totalColor = "#ffb59d";
+        html += '<section class="hero" aria-label="訂閱總覽" style="margin-top:16px">';
+        html += '<div class="row"><p class="caption">訂閱中</p>';
+        html += '<span class="count-pill">' + active.length + " 項</span></div>";
+        html += '<p class="big money">' + fmt(activeTotal) + "</p>";
+        html += '<div class="stats"><span>全部 <b class="money">' + items.length + " 項</b></span></div>";
+        html += "</section>";
+        if (items.length === 0) {
+          html += '<p class="empty">還沒有訂閱紀錄</p>';
+          return html;
         }
-        html += '<p class="big money" style="color:' + totalColor + '">' +
-          '<span style="margin-right:8px;vertical-align:middle;font-size:18px;font-weight:700;color:#ffd166">$</span>' +
-          fmtSignedPlain(total) + "</p>";
-        html += '<div class="mj-foot"><span>勝率 <b class="money">';
-        if (winRate === null) {
-          html += "—";
-        } else {
-          html += winRate + "%";
-        }
-        html += "</b></span>";
-        html += '<span>本週還剩 <b class="money">' + fmt(currentRemaining) + "</b></span>";
-        html += "</div></section>";
-
-        html += '<div class="segmented" style="margin-top:16px">';
-        html += mjTabButton("records", "紀錄");
-        html += mjTabButton("stats", "統計");
-        html += "</div>";
-
-        html += '<div style="margin-top:16px">';
-        if (mahjongTab === "records") {
-          html += '<section aria-label="歷史紀錄">';
-          if (sessions.length === 0) {
-            html += '<p class="empty" style="margin-top:0">還沒有牌局紀錄</p>';
+        html += '<ul class="sub-list">';
+        items.forEach(function (item) {
+          var daysLeft = Math.round((parseLocal(item.endDate) - parseLocal(today)) / 86400000);
+          var status = "";
+          var statusClass = "status";
+          if (item.startDate > today) {
+            status = "尚未開始";
+          } else if (daysLeft < 0) {
+            status = "已到期";
+            statusClass = "status expired";
+          } else if (daysLeft === 0) {
+            status = "今天到期";
           } else {
-            var months = [];
-            var byMonth = {};
-            sessions.forEach(function (session) {
-              var key = session.date.slice(0, 7);
-              if (!byMonth[key]) {
-                byMonth[key] = [];
-                months.push(key);
-              }
-              byMonth[key].push(session);
-            });
-            months.forEach(function (key) {
-              var list = byMonth[key];
-              var monthTotal = 0;
-              list.forEach(function (session) {
-                monthTotal += session.amount;
-              });
-              var monthColor = "var(--accent)";
-              if (monthTotal < 0) {
-                monthColor = "var(--danger)";
-              }
-              html += '<div style="margin-bottom:16px"><div class="month-head">';
-              html += "<h3>" + monthLabel(key) + "</h3>";
-              html += '<span class="meta"><span class="count">' + list.length + ' 場</span>';
-              html += '<span class="total money" style="color:' + monthColor + '">' + fmtSignedPlain(monthTotal) + "</span></span>";
-              html += '</div><ul class="mj-list">';
-              list.forEach(function (session) {
-                var color = "var(--accent)";
-                if (session.amount < 0) {
-                  color = "var(--danger)";
-                }
-                html += '<li><button type="button" data-session="' + session.id + '" aria-label="編輯 ' +
-                  session.date + " 牌局 " + fmtSigned(session.amount) + '">';
-                html += '<span class="date"><span class="d money">' + paddedShortDate(session.date) + "</span>";
-                html += '<span class="w">週' + WEEKDAY[parseLocal(session.date).getDay()] + "</span></span>";
-                html += '<span class="spacer"></span>';
-                html += '<span class="amt money" style="color:' + color + '">' + fmtSignedPlain(session.amount) + "</span>";
-                html += "</button></li>";
-              });
-              html += "</ul></div>";
-            });
+            status = "還有 " + daysLeft + " 天";
           }
-          html += "</section>";
-        } else {
-          html += '<section aria-label="麻將統計">';
-          html += '<div class="panel" style="margin-top:0">';
-          html += '<div style="display:flex;align-items:baseline;justify-content:space-between">';
-          html += '<h2 style="margin:0;font-size:16px;font-weight:700">勝率</h2>';
-          html += '<p class="money" style="margin:0;font-size:30px;font-weight:800">';
-          if (winRate === null) {
-            html += "—";
-          } else {
-            html += winRate + "%";
-          }
-          html += "</p></div>";
-          var winWidth = 0;
-          var loseWidth = 0;
-          if (winRate !== null) {
-            winWidth = winRate;
-            loseWidth = 100 - winRate;
-          }
-          html += '<div class="winrate-bar" role="progressbar" aria-label="勝率">';
-          html += '<div style="height:100%;background:var(--accent);width:' + winWidth + '%"></div>';
-          html += '<div style="height:100%;background:var(--danger);width:' + loseWidth + '%"></div>';
-          html += "</div>";
-          html += '<div style="margin-top:8px;display:flex;justify-content:space-between;font-size:14px;font-weight:500">';
-          html += "<span>贏 " + winCount + " 場</span><span>輸 " + loseCount + " 場</span></div>";
-          html += "</div>";
-
-          html += '<div class="stat-grid">';
-          html += statCard("總場數", String(sessions.length), "");
-          var avgColor = "var(--accent)";
-          if (average !== null && average < 0) {
-            avgColor = "var(--danger)";
-          }
-          var avgText = "—";
-          if (average !== null) {
-            avgText = fmtSignedPlain(average);
-          }
-          html += statCard("平均每場", avgText, avgColor);
-          var bestText = "—";
-          var bestSub = "";
-          if (bestWin) {
-            bestText = fmtSignedPlain(bestWin.amount);
-            bestSub = shortDate(bestWin.date);
-          }
-          html += statCard("單場最高贏", bestText, "var(--accent)", bestSub);
-          var worstText = "—";
-          var worstSub = "";
-          if (worstLoss) {
-            worstText = fmtSignedPlain(worstLoss.amount);
-            worstSub = shortDate(worstLoss.date);
-          }
-          html += statCard("單場最高輸", worstText, "var(--danger)", worstSub);
-          html += "</div></section>";
-        }
-        html += "</div>";
+          html += '<li><button type="button" data-subscription="' + item.id + '">';
+          html += '<span class="info"><span class="name">' + esc(item.name) + "</span>";
+          html += '<span class="period money">' + fullDate(item.startDate) + " – " + fullDate(item.endDate) + "</span></span>";
+          html += '<span class="right"><span class="price money">' + fmt(item.price) + "</span>";
+          html += '<span class="' + statusClass + '">' + status + "</span></span>";
+          html += "</button></li>";
+        });
+        html += "</ul>";
         return html;
       }
 
-      function mjTabButton(value, label) {
-        var activeClass = "";
-        if (mahjongTab === value) {
-          activeClass = ' class="active"';
+      function openSubscriptionForm(item) {
+        var nameValue = item ? item.name : "";
+        var priceValue = item ? String(item.price) : "";
+        var startValue = item ? item.startDate : today;
+        var endValue = item ? item.endDate : addDays(today, 365);
+        var html = '<form class="sheet-form" id="subscription-form">';
+        html += '<div><p class="field-label">訂閱內容</p>';
+        html += '<input class="input" id="sub-name" aria-label="訂閱內容" maxlength="40" value="' + esc(nameValue) + '" /></div>';
+        html += '<div><p class="field-label">價格</p><div class="amount-row"><span class="prefix">$</span>';
+        html += '<input class="amount-input money" id="sub-price" aria-label="訂閱價格" inputmode="numeric" placeholder="0" value="' + priceValue + '" /></div></div>';
+        html += '<div><p class="field-label">開始日期</p>';
+        html += '<input class="input" id="sub-start" aria-label="開始日期" type="date" value="' + startValue + '" /></div>';
+        html += '<div><p class="field-label">結束日期</p>';
+        html += '<input class="input" id="sub-end" aria-label="結束日期" type="date" value="' + endValue + '" /></div>';
+        html += errorSlot();
+        html += '<button type="submit" class="save-btn">' + (item ? "儲存修改" : "記下來") + "</button>";
+        if (item) {
+          html += deleteRowHtml("刪除這筆訂閱");
+        } else {
+          html += '<button type="button" class="cancel-btn" id="form-cancel">取消</button>';
         }
-        var pressed = "false";
-        if (mahjongTab === value) {
-          pressed = "true";
+        html += "</form>";
+        openSheet(item ? "編輯訂閱" : "新增訂閱", html);
+        if (item) {
+          bindDeleteRow(function () {
+            db.subscriptions = db.subscriptions.filter(function (entry) {
+              return entry.id !== item.id;
+            });
+            saveState();
+            done();
+          });
+        } else {
+          document.getElementById("form-cancel").addEventListener("click", closeSheet);
         }
-        return '<button type="button" data-mjtab="' + value + '" aria-pressed="' + pressed + '"' + activeClass + ">" + label + "</button>";
+        document.getElementById("subscription-form").addEventListener("submit", function (event) {
+          event.preventDefault();
+          var name = document.getElementById("sub-name").value.trim();
+          var price = validAmount(document.getElementById("sub-price").value);
+          var startDate = document.getElementById("sub-start").value;
+          var endDate = document.getElementById("sub-end").value;
+          if (!name) {
+            formError("請輸入訂閱內容");
+            return;
+          }
+          if (price === null) {
+            formError("請輸入價格（大於 0 的整數）");
+            return;
+          }
+          if (!startDate || !endDate) {
+            formError("請選開始和結束日期");
+            return;
+          }
+          if (endDate < startDate) {
+            formError("結束日期不能早於開始日期");
+            return;
+          }
+          if (!Array.isArray(db.subscriptions)) {
+            db.subscriptions = [];
+          }
+          if (item) {
+            item.name = name;
+            item.price = price;
+            item.startDate = startDate;
+            item.endDate = endDate;
+          } else {
+            db.subscriptions.push({
+              id: nextId(),
+              name: name,
+              price: price,
+              startDate: startDate,
+              endDate: endDate
+            });
+          }
+          saveState();
+          done();
+        });
       }
 
       function statCard(caption, value, color, sub) {
@@ -1192,7 +1153,7 @@
         seg.addEventListener("pointerdown", function (event) {
           var rect = seg.getBoundingClientRect();
           travel = rect.width / 2 - 4;
-          base = mode === "mahjong" ? travel : 0;
+          base = mode === "subscriptions" ? travel : 0;
           pos = base;
           startX = event.clientX;
           dragging = true;
@@ -1205,7 +1166,7 @@
           }
           pos = Math.max(0, Math.min(travel, base + event.clientX - startX));
           thumb.style.transform = "translateX(" + pos + "px)";
-          setActive(pos > travel / 2 ? "mahjong" : "general");
+          setActive(pos > travel / 2 ? "subscriptions" : "general");
         });
         function finish(event) {
           if (!dragging) {
@@ -1216,13 +1177,13 @@
           var next;
           if (Math.abs(event.clientX - startX) < 6) {
             var rect = seg.getBoundingClientRect();
-            next = event.clientX - rect.left > rect.width / 2 ? "mahjong" : "general";
+            next = event.clientX - rect.left > rect.width / 2 ? "subscriptions" : "general";
           } else {
-            next = pos > travel / 2 ? "mahjong" : "general";
+            next = pos > travel / 2 ? "subscriptions" : "general";
           }
           var tapped = Math.abs(event.clientX - startX) < 6;
           thumb.style.transform = "";
-          seg.classList.toggle("mahjong", next === "mahjong");
+          seg.classList.toggle("second", next === "subscriptions");
           setActive(next);
           if (next !== mode) {
             mode = next;
@@ -1239,15 +1200,20 @@
 
       function bindMain() {
         bindModeSeg();
-        document.querySelectorAll("[data-mjtab]").forEach(function (button) {
+        document.querySelectorAll("[data-subscription]").forEach(function (button) {
           button.addEventListener("click", function () {
-            mahjongTab = button.getAttribute("data-mjtab");
-            render();
+            var id = Number(button.getAttribute("data-subscription"));
+            var item = db.subscriptions.find(function (entry) {
+              return entry.id === id;
+            });
+            if (item) {
+              openSubscriptionForm(item);
+            }
           });
         });
         on("main-add", function () {
-          if (mode === "mahjong") {
-            openMahjongForm(null);
+          if (mode === "subscriptions") {
+            openSubscriptionForm(null);
           } else {
             var defaultDate = viewWeekStart;
             if (viewWeekStart === currentWeekStart) {
@@ -1338,20 +1304,6 @@
             });
             if (expense) {
               openExpenseForm(expense, expense.date);
-            }
-          });
-        });
-        document.querySelectorAll("[data-session]").forEach(function (button) {
-          button.addEventListener("click", function () {
-            var id = Number(button.getAttribute("data-session"));
-            var session = null;
-            db.mahjong.forEach(function (item) {
-              if (item.id === id) {
-                session = item;
-              }
-            });
-            if (session) {
-              openMahjongForm(session);
             }
           });
         });
@@ -1830,110 +1782,6 @@
         }
       }
 
-      // ----- 麻將牌局 -----
-      function openMahjongForm(session) {
-        var isWin = true;
-        if (session && session.amount < 0) {
-          isWin = false;
-        }
-        var amountValue = "";
-        if (session) {
-          amountValue = String(Math.abs(session.amount));
-        }
-        var dateValue = today;
-        if (session) {
-          dateValue = session.date;
-        }
-        var title = "新增牌局";
-        if (session) {
-          title = "編輯牌局";
-        }
-        var html = '<form class="sheet-form" id="mahjong-form">';
-        html += '<div><p class="field-label">這場結果</p><div class="segmented" id="mj-result">';
-        html += '<button type="button" id="mj-win">贏 ＋</button>';
-        html += '<button type="button" id="mj-lose">輸 －</button>';
-        html += "</div></div>";
-        html += '<div class="amount-row"><span class="prefix">$</span>';
-        html += '<input class="amount-input center money" id="mj-amount" aria-label="輸贏金額" inputmode="numeric" placeholder="0" value="' + amountValue + '" /></div>';
-        html += '<div><p class="field-label">日期</p>';
-        html += '<input class="input" id="mj-date" aria-label="牌局日期" type="date" value="' + dateValue + '" /></div>';
-        html += errorSlot();
-        html += '<button type="submit" class="save-btn">';
-        if (session) {
-          html += "儲存修改";
-        } else {
-          html += "儲存";
-        }
-        html += "</button>";
-        if (session) {
-          html += deleteRowHtml("刪除這場牌局");
-        } else {
-          html += '<button type="button" class="cancel-btn" id="form-cancel">取消</button>';
-        }
-        html += "</form>";
-        openSheet(title, html);
-
-        function renderResult() {
-          var winButton = document.getElementById("mj-win");
-          var loseButton = document.getElementById("mj-lose");
-          winButton.className = "";
-          loseButton.className = "";
-          if (isWin) {
-            winButton.className = "active";
-          } else {
-            loseButton.className = "active-lose";
-          }
-          winButton.setAttribute("aria-pressed", String(isWin));
-          loseButton.setAttribute("aria-pressed", String(!isWin));
-        }
-        renderResult();
-        document.getElementById("mj-win").addEventListener("click", function () {
-          isWin = true;
-          renderResult();
-        });
-        document.getElementById("mj-lose").addEventListener("click", function () {
-          isWin = false;
-          renderResult();
-        });
-
-        document.getElementById("mahjong-form").addEventListener("submit", function (event) {
-          event.preventDefault();
-          var amount = validAmount(document.getElementById("mj-amount").value);
-          if (amount === null) {
-            formError("請輸入這場輸贏的金額（大於 0 的整數）");
-            return;
-          }
-          var date = document.getElementById("mj-date").value;
-          if (!date) {
-            formError("請選日期");
-            return;
-          }
-          var signed = amount;
-          if (!isWin) {
-            signed = -amount;
-          }
-          if (session) {
-            session.amount = signed;
-            session.date = date;
-          } else {
-            db.mahjong.push({ id: nextId(), amount: signed, date: date });
-          }
-          saveState();
-          done();
-        });
-        if (session) {
-          bindDeleteRow(function () {
-            db.mahjong = db.mahjong.filter(function (item) {
-              return item.id !== session.id;
-            });
-            saveState();
-            done();
-          });
-        } else {
-          document.getElementById("form-cancel").addEventListener("click", closeSheet);
-        }
-      }
-
       // ----- 每週金額 -----
       function openBudgetForm() {
         var amountValue = "";
@@ -2308,7 +2156,7 @@
             monthSpent += topup.amount;
           }
         });
-        db.mahjong.forEach(function (session) {
+        (db.mahjong || []).forEach(function (session) {
           if (session.date.slice(0, 7) === monthKey) {
             monthSpent -= session.amount;
           }
@@ -2409,12 +2257,6 @@
         html += '<div class="line"><dt>' + shortDate(weekStart) + " – " + shortDate(addDays(weekStart, 6)) +
           ' 額度</dt><dd class="money">' + fmt(weekBudget) + "</dd></div>";
         html += '<div class="line"><dt>一般花費</dt><dd class="money">-' + fmt(totals.expenseTotal) + "</dd></div>";
-        var mjColor = "var(--accent)";
-        if (totals.mahjongNet < 0) {
-          mjColor = "var(--danger)";
-        }
-        html += '<div class="line"><dt>麻將輸贏</dt><dd class="money" style="color:' + mjColor + '">' +
-          fmtSigned(totals.mahjongNet) + "</dd></div>";
         var remainColor = "var(--accent)";
         var remainLabel = "剩下";
         if (remaining < 0) {
@@ -2503,9 +2345,6 @@
             '" aria-label="查看 ' + shortDate(week.weekStart) + ' 那一週">';
           html += '<span class="money" style="font-weight:700">' + shortDate(week.weekStart) + " – " + shortDate(week.weekEnd) + "</span>";
           html += '<span style="display:block;font-size:14px;font-weight:500">花費 ' + fmt(week.expenseTotal);
-          if (week.mahjongNet !== 0) {
-            html += "、麻將 " + fmtSigned(week.mahjongNet);
-          }
           if (week.remaining !== null) {
             if (week.remaining >= 0) {
               html += "，剩 " + fmt(week.remaining);
@@ -2703,6 +2542,9 @@
               db.weeklyAmount = null;
             }
             normalizeWeekBudgets(db);
+            if (!Array.isArray(db.subscriptions)) {
+              db.subscriptions = [];
+            }
             saveState();
             viewWeekStart = currentWeekStart;
             done();
@@ -2714,7 +2556,7 @@
 
       function openClearConfirm() {
         var html = '<div style="display:flex;flex-direction:column;gap:12px;padding-bottom:4px">';
-        html += '<p style="margin:0;font-size:14px;line-height:1.6">每週金額、支出、麻將、儲值、結算、存錢筒和卡片照片都會刪掉，回到剛開始的樣子。</p>';
+        html += '<p style="margin:0;font-size:14px;line-height:1.6">每週金額、支出、訂閱、儲值、結算、存錢筒和卡片照片都會刪掉，回到剛開始的樣子。</p>';
         html += '<div class="confirm-row">';
         html += '<button type="button" class="keep" id="confirm-keep">先不要</button>';
         html += '<button type="button" class="go" id="confirm-go">確定清除</button>';
