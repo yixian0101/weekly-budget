@@ -975,11 +975,9 @@
         html += '<p class="kind">' + KIND_LABEL[card.kind] + "</p></div>";
         html += '<div class="bal"><p class="cap">餘額</p><p class="num money">' + fmt(balance) + "</p></div>";
         html += "</div>";
-        html += '<p class="week">' + weekLabel + '儲值 <b class="money">' + fmt(cardWeekSpent(card, weekStart)) + "</b>";
         if (balance < 0) {
-          html += " · 餘額為負";
+          html += '<p class="week">餘額為負</p>';
         }
-        html += "</p>";
         html += '<div class="actions">';
         html += '<button type="button" class="topup" data-topup="' + card.id + '" aria-label="記錄 ' + esc(card.name) + ' 儲值">儲值</button>';
         html += "</div></div>";
