@@ -1365,7 +1365,12 @@
             longPressTimer = null;
           }
         }
+        function blockScroll(event) {
+          event.preventDefault();
+        }
         function startReorder(startY) {
+          document.addEventListener("touchmove", blockScroll, { passive: false });
+          document.body.style.overflow = "hidden";
           var wrap = face.parentElement;
           var wraps = Array.prototype.slice.call(wrap.parentElement.querySelectorAll(".swipe-wrap"));
           var fromIndex = wraps.indexOf(wrap);
@@ -1426,6 +1431,8 @@
           reorder = null;
           suppressClickUntil = Date.now() + 400;
           face.style.touchAction = "";
+          document.removeEventListener("touchmove", blockScroll, { passive: false });
+          document.body.style.overflow = "";
           current.wraps.forEach(function (item) {
             item.style.transform = "";
             item.style.transition = "";
@@ -1511,6 +1518,11 @@
             }, 420);
           }
         });
+        face.addEventListener("touchmove", function (event) {
+          if (reorder) {
+            event.preventDefault();
+          }
+        }, { passive: false });
         face.addEventListener("pointermove", function (event) {
           if (reorder) {
             event.preventDefault();
