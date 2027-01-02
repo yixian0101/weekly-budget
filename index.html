@@ -150,6 +150,7 @@
         position: relative; min-width: 0; overflow: hidden; border-radius: 24px;
         padding: 20px; color: #fff; user-select: none; -webkit-user-select: none;
         touch-action: pan-y;
+        -webkit-touch-callout: none;
       }
       .card-face img.photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
       .card-face .shade {
@@ -1424,6 +1425,7 @@
           var current = reorder;
           reorder = null;
           suppressClickUntil = Date.now() + 400;
+          face.style.touchAction = "";
           current.wraps.forEach(function (item) {
             item.style.transform = "";
             item.style.transition = "";
@@ -1493,10 +1495,17 @@
           clearLongPress();
           if (!event.target.closest("button") && offset === 0) {
             var pressY = event.clientY;
+            var pressId = event.pointerId;
             longPressTimer = setTimeout(function () {
               longPressTimer = null;
               if (drag && !gone) {
                 drag.horizontal = false;
+                face.style.touchAction = "none";
+                try {
+                  face.setPointerCapture(pressId);
+                } catch (error) {
+                  // 抓不到指標也沒關係。
+                }
                 startReorder(pressY);
               }
             }, 420);
