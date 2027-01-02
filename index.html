@@ -152,7 +152,7 @@
         touch-action: pan-y;
         -webkit-touch-callout: none;
       }
-      .card-face img.photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .card-face img.photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-touch-callout: none; }
       .card-face .shade {
         position: absolute; inset: 0;
         background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.18) 45%, rgba(0,0,0,0.5) 100%);
@@ -1952,9 +1952,47 @@
             html += "</ul></div>";
           }
         }
+        if (card) {
+          var active = activeCards();
+          var position = active.findIndex(function (item) { return item.id === card.id; });
+          html += '<div><p class="field-label">順序</p><div class="chips">';
+          html += '<button type="button" class="chip" id="card-move-up"' + (position <= 0 ? " disabled" : "") + ">往上移</button>";
+          html += '<button type="button" class="chip" id="card-move-down"' + (position < 0 || position >= active.length - 1 ? " disabled" : "") + ">往下移</button>";
+          html += "</div></div>";
+        }
         html += '<button type="button" class="cancel-btn" id="form-cancel">取消</button>';
         html += "</form>";
         openSheet(title, html);
+        if (card) {
+          function moveCard(delta) {
+            var active = activeCards();
+            var from = active.findIndex(function (item) { return item.id === card.id; });
+            var to = from + delta;
+            if (from < 0 || to < 0 || to >= active.length) {
+              return;
+            }
+            var ids = active.map(function (item) { return item.id; });
+            var moved = ids.splice(from, 1)[0];
+            ids.splice(to, 0, moved);
+            db.cards.sort(function (a, b) {
+              var ai = ids.indexOf(a.id);
+              var bi = ids.indexOf(b.id);
+              if (ai === -1) { ai = 999; }
+              if (bi === -1) { bi = 999; }
+              return ai - bi;
+            });
+            saveState();
+            done();
+          }
+          var upBtn = document.getElementById("card-move-up");
+          var downBtn = document.getElementById("card-move-down");
+          if (upBtn) {
+            upBtn.addEventListener("click", function () { moveCard(-1); });
+          }
+          if (downBtn) {
+            downBtn.addEventListener("click", function () { moveCard(1); });
+          }
+        }
 
         function renderKinds() {
           var chips = "";
