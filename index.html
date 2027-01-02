@@ -1083,7 +1083,8 @@
         document.getElementById("subscription-form").addEventListener("submit", function (event) {
           event.preventDefault();
           var name = document.getElementById("sub-name").value.trim();
-          var price = validAmount(document.getElementById("sub-price").value);
+          var rawPrice = document.getElementById("sub-price").value.trim();
+          var price = rawPrice === "" || rawPrice === "0" ? 0 : validAmount(rawPrice);
           var startDate = document.getElementById("sub-start").value;
           var endDate = document.getElementById("sub-end").value;
           if (!name) {
@@ -1091,7 +1092,7 @@
             return;
           }
           if (price === null) {
-            formError("請輸入價格（大於 0 的整數）");
+            formError("請輸入價格（0 或正整數）");
             return;
           }
           if (!startDate || !endDate) {
