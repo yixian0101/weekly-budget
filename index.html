@@ -2556,7 +2556,7 @@
 
       function openClearConfirm() {
         var html = '<div style="display:flex;flex-direction:column;gap:12px;padding-bottom:4px">';
-        html += '<p style="margin:0;font-size:14px;line-height:1.6">每週金額、支出、訂閱、儲值、結算、存錢筒和卡片照片都會刪掉，回到剛開始的樣子。</p>';
+        html += '<p style="margin:0;font-size:14px;line-height:1.6">全部都會刪掉：每週金額、支出、訂閱、儲值、結算、存錢筒、卡片和照片、自訂 App 名稱和圖示，回到完全空白。</p>';
         html += '<div class="confirm-row">';
         html += '<button type="button" class="keep" id="confirm-keep">先不要</button>';
         html += '<button type="button" class="go" id="confirm-go">確定清除</button>';
@@ -2565,7 +2565,16 @@
         document.getElementById("confirm-keep").addEventListener("click", closeSheet);
         document.getElementById("confirm-go").addEventListener("click", function () {
           db = freshState();
+          db.cards = [];
           saveState();
+          try {
+            localStorage.removeItem(APP_NAME_KEY);
+            localStorage.removeItem(ICON_STORAGE_KEY);
+          } catch (error) {
+            // 清不掉就算了，資料本身已清空。
+          }
+          applyAppIcon(DEFAULT_ICON);
+          mode = "general";
           viewWeekStart = currentWeekStart;
           done();
         });
